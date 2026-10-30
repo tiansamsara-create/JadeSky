@@ -1,3 +1,4 @@
+import {initProxySettings} from './proxy-settings.mjs';
 import {ConversationStore,safeConnection,conversationTitle,connectionLabel} from './conversations.mjs';
 import {LOCAL_ENDPOINT,endpointURL,extractAnswer,buildBody,requestJSON,redactError} from './ai-core.mjs';
 import {beginChatGPTLogin} from './login-flow.mjs';
@@ -5,6 +6,7 @@ import {prepareAttachment,adaptConversationAttachments,MAX_FILES,MAX_REQUEST_BYT
 import {normalizeModel,effortNames} from './model-catalog.mjs';
 import {createConnectionAttempt} from './browser-connection.mjs';
 const el=id=>document.getElementById(id), SETTINGS='baiyujing.ai.config.v1', SECRETS='baiyujing.ai.keys.v1';
+const proxyControls=initProxySettings({getNode:el});
 const seed={provider:'local',profiles:{local:{endpoint:LOCAL_ENDPOINT,model:'',effort:'',webSearch:false,protocol:'chat'},api:{endpoint:'',model:'',protocol:'chat'},chatgpt:{endpoint:'http://127.0.0.1:17654/siwc',model:'',protocol:'chat',accountId:'',accountLabel:'',rememberDays:7}}};
 let settings=structuredClone(seed),keys={},catalog=[],history=[],searchMode='search',controller=null,requestGeneration=0,lastFailure=false;
 try{const s=JSON.parse(localStorage.getItem(SETTINGS));if(s?.profiles&&['local','api','chatgpt'].includes(s.provider)){settings.provider=s.provider;for(const p of ['local','api','chatgpt'])settings.profiles[p]={...seed.profiles[p],...s.profiles[p]};}}catch{}
@@ -38,7 +40,7 @@ function fillConfig(){
   stopLoginPolling();el('ai-continue-login').hidden=true;
   if(p==='chatgpt'){el('ai-account').replaceChildren(new Option('添加新账号',''));el('ai-account-status').textContent='无需填写密钥。点击 Continue with ChatGPT，首次使用时确认本机连接即可。';if(el('ai-key').value)refreshChatGPTStatus().catch(e=>{el('ai-account-status').textContent=e.message;});}
 }
-function openConfig(){if(controller){status('请先停止当前回答再修改连接');return;}el('ai-provider').value=settings.provider;fillConfig();el('ai-config').showModal();}
+function openConfig(){if(controller){status('请先停止当前回答再修改连接');return;}el('ai-provider').value=settings.provider;fillConfig();el('ai-config').showModal();proxyControls.load();}
 async function allowEndpoint(c){const origin=endpointURL(c.endpoint,c.protocol).origin;if(globalThis.chrome?.permissions?.request){const access={origins:[origin+'/*']};if(await chrome.permissions.contains(access))return;const allowed=await chrome.permissions.request(access);if(!allowed)throw Error('未获得该接口地址的访问权限');}}
 function updateHeader(){let c=active();el('ai-current-model').textContent=(c.provider==='local'?'本地 Codex':c.provider==='chatgpt'?'ChatGPT 账号':'自定义 API')+' · '+(c.model||'尚未配置')+(c.provider==='chatgpt'&&c.accountLabel?' · '+c.accountLabel:'')+(c.effort?' · 思考：'+(effortNames[c.effort]||c.effort):'')+(c.provider==='local'&&c.webSearch?' · 可联网':'');el('ai-plan-usage').hidden=c.provider!=='chatgpt';}
 function resetConversationMemory(){history=[];pendingAttachments=[];attachmentRevision++;renderAttachments();lastFailure=false;el('ai-question').value='';renderHistory();setBusy(false);}
@@ -163,6 +165,7 @@ el('ai-config-form').onsubmit=async e=>{e.preventDefault();try{const c=readConfi
 el('ai-load-models').onclick=async()=>{const button=el('ai-load-models');try{const c=readConfig();await allowEndpoint(c);button.disabled=true;status('正在获取模型…');const data=await requestJSON(endpointURL(c.endpoint,c.protocol).models,{key:el('ai-key').value.trim(),signal:AbortSignal.timeout(60000)});if(JSON.stringify(readConfig())!==JSON.stringify(c)){status('设置已改变，请重新获取模型');return;}catalog=(Array.isArray(data.data)?data.data:Array.isArray(data.models)?data.models:[]).map(normalizeModel).filter(Boolean);if(!catalog.length)throw Error('接口没有提供模型列表，可手动填写模型 ID');if(!catalog.some(m=>m.id===el('ai-model').value))el('ai-model').value=catalog[0].id;fillModelOptions();modelMeta(c.effort||'');status('已获取 '+catalog.length+' 个模型，打开“选择模型”可查看全部。');}catch(error){status(redactError(error.message,el('ai-key').value.trim()));}finally{button.disabled=false;}};
 el('ai-forget-key').onclick=()=>{try{const id=secretID(readConfig());delete keys[id];for(const storage of [localStorage,sessionStorage]){const values=JSON.parse(storage.getItem(SECRETS)||'{}');delete values[id];storage.setItem(SECRETS,JSON.stringify(values));}el('ai-key').value='';el('ai-remember-key').checked=false;status('当前接口的已存密钥已清除');}catch{status('请先填写有效的 API 地址');}};
 el('ai-open-config').onclick=openConfig;el('ai-setup').onclick=openConfig;el('ai-settings-link').onclick=()=>{el('settings-dialog').close();openConfig();};
+el('ai-proxy-settings-link').onclick=()=>{el('settings-dialog').close();openConfig();el('ai-proxy-settings').scrollIntoView({block:'start'});};
 el('ai-new').onclick=clearHistory;el('ai-stop').onclick=()=>controller?.abort();el('ai-retry').onclick=()=>ask('',true);el('ai-dialog').addEventListener('close',()=>controller?.abort());
 el('ai-compose').onsubmit=e=>{e.preventDefault();ask(el('ai-question').value);};el('ai-question').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask(el('ai-question').value);}};
 const originalSearch=el('search').onsubmit;el('search').onsubmit=e=>{if(searchMode==='search')return originalSearch(e);e.preventDefault();ask(el('search').querySelector('input').value);};
