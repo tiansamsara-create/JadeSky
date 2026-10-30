@@ -1,0 +1,21 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "extensionPath": "/start.html"
+      }
+    },
+    "condition": {
+      "regexFilter": "^https://baiyujing-start-tians\\.tiansamsara\\.chatgpt\\.site/(\\?.*)?$",
+      "resourceTypes": [
+        "main_frame"
+      ],
+      "requestMethods": [
+        "get"
+      ]
+    }
+  }
+]

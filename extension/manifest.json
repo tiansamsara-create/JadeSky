@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "白玉京 · 新标签页",
+  "version": "1.6.0",
+  "description": "白玉京新标签页，支持农历、天气、收藏、普通搜索及 ChatGPT 账号 / 本地 Codex / 自定义 API 连续问答。",
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
+  "host_permissions": [
+    "https://api.open-meteo.com/*",
+    "https://baiyujing-start-tians.tiansamsara.chatgpt.site/*",
+    "https://geocoding-api.open-meteo.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:* http://[::1]:*; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlqaMpQwNU3VgML7kJDfOr1dsub8XRojViLCW65i7IOGJGpOVZKKIFQFYfLmUm/kg8GsgRF9gBOOwqaYAPmcN6L/8jD3Bj4PTv/wRZQmSxzoM+wV4CzbxUTzmYIgNXzzR4CrpKpEt2TEevE8Yd4VI4U6lIgLrgGJ0IKkpvXigoJJqQmY5oH70qirpegb6AHFF9PLT1d/R1nRDYeBlLqQOIpbfDuPGr2fqTfJclqhGgWkC5xA6ZatYX3arPKDUJLhQOeurYccmM0Envuv0niyyrTLTUp/YRhgRWmKBlq7BqaQJcw9S0KzhNdAkk9fZ3mo95cnJj8H3aU0TADeTrgmYaQIDAQAB",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "http://[::1]/*"
+  ],
+  "chrome_settings_overrides": {
+    "homepage": "https://baiyujing-start-tians.tiansamsara.chatgpt.site/",
+    "startup_pages": [
+      "https://baiyujing-start-tians.tiansamsara.chatgpt.site/"
+    ]
+  },
+  "permissions": [
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "local_home",
+        "enabled": true,
+        "path": "homepage-rules.json"
+      }
+    ]
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "start.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

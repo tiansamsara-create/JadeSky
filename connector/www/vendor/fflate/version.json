@@ -1,0 +1,9 @@
+{
+  "name": "fflate",
+  "version": "0.8.3",
+  "integrity": "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==",
+  "repository": {
+    "url": "git+https://github.com/101arrowz/fflate.git",
+    "type": "git"
+  }
+}

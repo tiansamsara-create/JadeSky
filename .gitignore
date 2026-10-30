@@ -1,0 +1,17 @@
+node_modules/
+release/
+work/
+*.zip
+*.tar.gz
+*.log
+.env
+.env.*
+!.env.example
+*.dpapi
+.bridge-token
+.bridge-work/
+accounts.json
+accounts.json.*
+__pycache__/
+.DS_Store
+Thumbs.db

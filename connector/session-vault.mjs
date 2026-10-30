@@ -1,0 +1,13 @@
+import {spawn} from 'node:child_process';import {readFile,writeFile,mkdir,rename,unlink} from 'node:fs/promises';import path from 'node:path';import {randomUUID} from 'node:crypto';
+export const retentionDays=value=>[1,7,30].includes(Number(value))?Number(value):7;
+export const DAY=86400000;
+async function dpapi(data,protect){
+  if(process.platform!=='win32')throw Error('持久登录需要 Windows 用户加密支持');
+  const action=protect?'Protect':'Unprotect',script="$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Security;$raw=[Console]::In.ReadToEnd();$bytes=[Convert]::FromBase64String($raw);$entropy=[Text.Encoding]::UTF8.GetBytes('BaiyujingAI.SessionVault.v1');$result=[Security.Cryptography.ProtectedData]::"+action+"($bytes,$entropy,[Security.Cryptography.DataProtectionScope]::CurrentUser);[Console]::Out.Write([Convert]::ToBase64String($result))";
+  return new Promise((resolve,reject)=>{const child=spawn(path.join(process.env.SystemRoot||'C:/Windows','System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoLogo','-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,stdio:['pipe','pipe','pipe']});let output='',settled=false;const finish=(error,result)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve(result);};const timer=setTimeout(()=>{child.kill();finish(Error('Windows 登录信息加密操作超时'));},15000);timer.unref();child.stdout.on('data',chunk=>{output+=chunk;if(output.length>4*1024*1024){child.kill();finish(Error('加密登录信息过大'));}});child.stderr.on('data',()=>{});child.stdin.on('error',()=>{});child.on('error',()=>finish(Error('无法调用 Windows 登录信息加密服务')));child.on('close',code=>{if(code!==0||!output.trim())return finish(Error('Windows 登录信息加密校验失败'));finish(null,Buffer.from(output.trim(),'base64'));});child.stdin.end(data.toString('base64'));});
+}
+export class SessionVault{
+  constructor(file){this.file=file;this.queue=Promise.resolve();this.error='';}
+  async load(){try{const record=JSON.parse(await readFile(this.file,'utf8'));if(record.version!==1||typeof record.ciphertext!=='string')throw Error();const plaintext=await dpapi(Buffer.from(record.ciphertext,'base64'),false);return JSON.parse(plaintext.toString('utf8'));}catch(e){if(e.code!=='ENOENT')this.error='保存的登录信息无法解密，请重新登录。';return null;}}
+  save(value){const snapshot=JSON.stringify(value);const operation=this.queue.catch(()=>{}).then(async()=>{const encrypted=await dpapi(Buffer.from(snapshot,'utf8'),true);await mkdir(path.dirname(this.file),{recursive:true});const temp=this.file+'.'+randomUUID()+'.tmp';try{await writeFile(temp,JSON.stringify({version:1,ciphertext:encrypted.toString('base64')}),{mode:0o600});await rename(temp,this.file);}finally{await unlink(temp).catch(()=>{});}});this.queue=operation;return operation;}
+}

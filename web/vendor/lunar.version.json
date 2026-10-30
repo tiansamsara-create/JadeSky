@@ -1,0 +1,9 @@
+{
+  "name": "lunar-javascript",
+  "version": "1.7.7",
+  "source": {
+    "url": "git+https://github.com/6tail/lunar-javascript.git",
+    "type": "git"
+  },
+  "integrity": "sha512-u/KYiwPIBo/0bT+WWfU7qO1d+aqeB90Tuy4ErXenr2Gam0QcWeezUvtiOIyXR7HbVnW2I1DKfU0NBvzMZhbVQw=="
+}

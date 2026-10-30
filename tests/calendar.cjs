@@ -1,0 +1,21 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+class Node {constructor(){this.children=[];this.style={setProperty(){}};this.classList={add(){},remove(){},toggle(){}};this.dataset={};this.value='';this.firstChild={textContent:''};this.events={}}append(...nodes){this.children.push(...nodes)}replaceChildren(...nodes){this.children=nodes}addEventListener(e,cb){this.events[e]=cb}setAttribute(){}showModal(){this.open=true}close(){this.open=false}focus(){}reset(){} }
+const nodes=new Map();const select=s=>{if(!nodes.has(s))nodes.set(s,new Node());return nodes.get(s)};let saved;const ctx={Lunar:require('../web/vendor/lunar.js').Lunar,document:{querySelector:select,querySelectorAll:()=>[],createElement:()=>new Node()},crypto:require('node:crypto').webcrypto,structuredClone,Intl,Date,URL,Blob,Number,JSON,localStorage:{getItem:()=>saved||null,setItem:(k,v)=>saved=v},setInterval(){},setTimeout(){},clearTimeout(){},fetch:()=>Promise.reject(Error()),AbortSignal,location:{href:'https://example.com'},navigator:{},confirm:()=>true};vm.createContext(ctx);vm.runInContext(fs.readFileSync('web/app.js','utf8'),ctx);const run=s=>vm.runInContext(s,ctx);
+assert.equal(run('state.city.name'),'北京');assert.equal(select('#quick').children.length,5);
+run("openBookmark('quick')");select('#bookmark-name').value='测试';select('#bookmark-url').value='example.com';select('#bookmark-form').onsubmit({preventDefault(){}});assert.equal(run('state.quick.length'),6);assert.equal(select('#quick-add').disabled,true);
+select('#bookmark-form').onsubmit({preventDefault(){}});assert.equal(run('state.quick.length'),6);assert.match(select('#bookmark-error').textContent,/最多/);
+let prevented=false,stopped=false;select('#quick').children[0].children[1].events.click({preventDefault(){prevented=true},stopPropagation(){stopped=true}});assert(prevented&&stopped);assert.equal(run('state.quick.length'),5);assert.equal(ctx.location.href,'https://example.com');
+run("openBookmark('bookmarks')");select('#bookmark-category').value='常用';for(let i=0;i<100;i++){select('#bookmark-name').value='网站'+i;select('#bookmark-url').value='example.com';select('#bookmark-form').onsubmit({preventDefault(){}})}assert.equal(run('state.bookmarks.length'),107);assert.equal(select('#collection').children.length,108);assert.equal(JSON.parse(saved).bookmarks.length,107);
+assert.equal(run("validState(JSON.parse(localStorage.getItem(STORE)))"),true);assert.throws(()=>run("validURL('javascript:alert(1)')"));assert.throws(()=>run("validURL('data:text/html,test')"));assert.equal(run("lunarDay(15)"),'十五');assert(select('#days').children.length>=14&&select('#days').children.length<=28);console.log('PASS: 默认北京、六个上限、删除阻止跳转、107个收藏、持久化、危险网址拒绝、农历月历');
+
+run('month=new Date(2024,1,1);calendarHalf=0;calendar()');assert.equal(select('#days').children.filter(x=>x.className!=='day empty').length,15);
+select('#next').onclick();assert.equal(select('#days').children.filter(x=>x.className!=='day empty').length,14);assert.equal(run('calendarHalf'),1);assert.equal(select('#calendar-range').textContent,'16—29日');
+select('#next').onclick();assert.equal(run('month.getMonth()'),2);assert.equal(run('calendarHalf'),0);select('#prev').onclick();assert.equal(run('month.getMonth()'),1);assert.equal(run('calendarHalf'),1);
+assert.notEqual(select('#today-yi').textContent,'暂无法获取');assert.notEqual(select('#today-ji').textContent,'暂无法获取');
+console.log('PASS: 闰年上下半月分页、跨月翻页、真实黄历宜忌');
+assert.match(select('#lunar-today').textContent,/今日农历/);
+select('#days').children.find(x=>x.children[0]?.textContent===29).onclick();
+assert.equal(select('#almanac-date').textContent,'2024年2月29日 · 黄历参考');assert.match(select('#lunar-today').textContent,/正月20/);assert.equal(select('#today-yi').textContent,'祭祀 · 沐浴 · 理发 · 作灶 · 结网 · 栽种');assert.match(select('#today-ji').textContent,/嫁娶 · 词讼/);
+select('#days').children.find(x=>x.children[0]?.textContent===16).onclick();assert.equal(select('#today-ji').textContent,'诸事不宜');
+select('#next').onclick();assert.equal(select('#almanac-date').textContent,'2024年2月16日 · 黄历参考');select('#calendar-title').onclick();assert.equal(run('selectedCalendarDate'),null);assert.match(select('#lunar-today').textContent,/今日农历/);
+console.log('PASS: 点击日期切换农历及宜忌，跨页保留选择，返回今天重置');

@@ -1,0 +1,100 @@
+import {SessionVault} from './session-vault.mjs';
+import os from 'node:os';
+import http from 'node:http';
+import {readFile,stat} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {ChatGPTAuth} from './chatgpt-auth.mjs';
+import {BrowserPairing} from './browser-pairing.mjs';
+import {configureProxy} from './proxy-network.mjs';
+import {startLocalCodex} from './local-codex.mjs';
+const ROOT=path.dirname(fileURLToPath(import.meta.url));
+export const EXTENSION_ID='blgciodjmkfpkkmkimjbhiecnjhbakpk';
+export function isAllowedOrigin(origin,port=17654){return new Set(['https://baiyujing-start-tians.roundshrew.chatgpt.site','https://baiyujing-start-tians.tiansamsara.chatgpt.site','chrome-extension://'+EXTENSION_ID,'http://127.0.0.1:'+port,'http://localhost:'+port,'http://127.0.0.1:8766']).has(origin);}
+export function createConnector({port=17654,upstreamPort=17653,fetcher=fetch,chatgptAuth=new ChatGPTAuth({port}),pairing=new BrowserPairing({port,vault:process.platform==='win32'?new SessionVault(path.join(process.env.LOCALAPPDATA||os.tmpdir(),'BaiyujingAI','browser-connections-'+port+'.dpapi')):null})}={}){
+  return http.createServer(async(req,res)=>{
+    const send=(code,value)=>{if(res.destroyed||res.writableEnded)return;res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
+    if(req.headers.host!=='127.0.0.1:'+port&&req.headers.host!=='localhost:'+port)return send(403,{error:'Host 不允许'});
+    const origin=req.headers.origin;await pairing.ready;
+    if(req.method==='GET'&&req.url.startsWith('/connect?')){
+      if(origin||req.headers['sec-fetch-mode']!=='navigate'||req.headers['sec-fetch-dest']!=='document')return send(403,{error:'请在浏览器中打开本机连接确认页'});
+      try{const html=pairing.begin(new URL(req.url,'http://127.0.0.1').searchParams);res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Referrer-Policy':'strict-origin','X-Content-Type-Options':'nosniff'});return res.end(html);}catch(e){return send(400,{error:e.message});}
+    }
+    if(req.method==='POST'&&req.url==='/connect/approve'){
+      if(req.headers['sec-fetch-mode']!=='navigate'||req.headers['sec-fetch-dest']!=='document')return send(403,{error:'请通过本机连接确认按钮继续'});
+      try{let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return send(413,{error:'连接请求过长'});}const target=pairing.approve(new URLSearchParams(raw),origin);if(target.startsWith('chrome-extension:')){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"});return res.end('<!doctype html><meta charset="utf-8"><title>白玉京 · 已确认连接</title><h1>已允许本机连接</h1><p>请返回白玉京标签页，官方登录页将自动打开。</p>');}res.writeHead(303,{Location:target,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});return res.end();}catch(e){
+        const message=String(e.message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        res.writeHead(403,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
+        return res.end('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>白玉京 · 请重新确认连接</title><h1>请重新发起本机连接</h1><p>'+message+'</p><p><a href="http://127.0.0.1:'+port+'/">返回白玉京重新登录</a></p></html>');
+      }
+    }
+    if(req.method==='GET'&&req.url.startsWith('/auth/callback?')){
+      if(origin||req.headers['sec-fetch-mode']!=='navigate'||req.headers['sec-fetch-dest']!=='document')return send(403,{error:'请在官方登录后跳回本机回调页'});
+      let message,returnURL='http://127.0.0.1:'+port+'/',success=false;try{const result=await chatgptAuth.callback(new URL(req.url,'http://127.0.0.1').searchParams);returnURL=result.returnURL||returnURL;success=result.planEnabled;message=result.planEnabled?'ChatGPT 账号已连接，即将返回白玉京。获取模型并保存连接后即可问答。':'账号登录成功，但未授权使用 ChatGPT 套餐。请返回白玉京重新登录并确认套餐授权。';}catch(e){message=e.message;}
+      const escaped=message.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const escapedReturn=returnURL.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+      const refresh=success&&/^https?:/.test(returnURL)?'<meta http-equiv="refresh" content="2;url='+escapedReturn+'">':'';
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});return res.end('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'+refresh+'<title>白玉京 · ChatGPT 账号连接</title><h1>白玉京 · 账号连接</h1><p>'+escaped+'</p><p><a href="'+escapedReturn+'" rel="noreferrer">返回白玉京</a></p><p>此页不显示账号凭证。</p></html>');
+    }
+    if(origin&&!isAllowedOrigin(origin,port))return send(403,{error:'网页来源不允许'});
+    if(origin){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');}
+    res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+    const siwcPaths=['/siwc/status','/siwc/models','/siwc/chat/completions','/siwc/auth/start','/siwc/auth/select','/siwc/auth/logout','/siwc/auth/retention','/siwc/pair/health','/siwc/pair/redeem'];
+    const siwc=siwcPaths.includes(req.url);
+    const api=(req.method==='GET'&&['/health','/v1/models'].includes(req.url))||(req.method==='POST'&&req.url==='/v1/chat/completions');
+    if(req.method==='OPTIONS'){
+      if(!origin||![...siwcPaths,'/health','/v1/models','/v1/chat/completions'].includes(req.url))return send(403,{error:'预检被拒绝'});
+      res.writeHead(204,{'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Private-Network':'true'});return res.end();
+    }
+    if(api||siwc){
+      const pairRequest=['/siwc/pair/health','/siwc/pair/redeem'].includes(req.url);
+      const auth=req.headers.authorization;if(!pairRequest&&siwc&&!pairing.verify(auth,origin))return send(401,{error:'本机连接尚未确认或已过期，请重新点击 Continue with ChatGPT'});
+      if(!siwc&&!/^Bearer [^\r\n]{1,512}$/.test(auth||''))return send(401,{error:'请填写已有 Codex 桥接的本地连接密钥'});
+      const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),205000);res.on('close',()=>{if(!res.writableEnded)controller.abort();});
+      try{
+        let body;
+        if(req.method==='POST'){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>12*1024*1024)return send(413,{error:'对话内容过长，请新建对话'});chunks.push(chunk);}body=Buffer.concat(chunks);}
+        if(siwc){
+          const expectedGet=['/siwc/status','/siwc/models','/siwc/pair/health'].includes(req.url);if(req.method!==(expectedGet?'GET':'POST'))return send(405,{error:'方法不允许'});
+          const payload=body?.length?JSON.parse(body.toString('utf8')):{};
+          if(req.url==='/siwc/pair/health')return send(200,{service:'baiyujing-browser-connector',version:'1.6.0',pairing:true});
+          if(req.url==='/siwc/pair/redeem'){try{const result=pairing.redeem(payload,origin);await pairing.flush;return send(200,result);}catch(e){return send(403,{error:e.message});}}
+          if(req.url==='/siwc/status')return send(200,await chatgptAuth.status());
+          if(req.url==='/siwc/auth/start'){pairing.extend(auth,payload.rememberDays);await pairing.flush;return send(200,await chatgptAuth.start(payload.accountId,payload.returnURL,payload.rememberDays));}
+          if(req.url==='/siwc/auth/retention'){const result=await chatgptAuth.retention(payload.rememberDays);pairing.extend(auth,payload.rememberDays);await pairing.flush;return send(200,result);}
+          if(req.url==='/siwc/auth/select')return send(200,await chatgptAuth.select(payload.accountId));
+          if(req.url==='/siwc/auth/logout'){const result=await chatgptAuth.logout();await pairing.revoke(auth);return send(200,result);}
+          if(req.url==='/siwc/models')return send(200,await chatgptAuth.models(controller.signal));
+          if(req.url==='/siwc/chat/completions')return send(200,await chatgptAuth.answer(payload,controller.signal));
+        }
+        // Only a fixed loopback bridge is reachable. Do not forward Origin, cookies,
+        // client-controlled destination headers or redirects to the existing bridge.
+        const result=await fetcher('http://127.0.0.1:'+upstreamPort+req.url,{method:req.method,headers:{Authorization:auth,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},body,signal:controller.signal,redirect:'error'});
+        const text=await result.text();if(res.destroyed||res.writableEnded)return;
+        res.writeHead(result.status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(text);
+      }catch(error){send(controller.signal.aborted?504:502,{error:controller.signal.aborted?'连接等待超时或已取消':siwc?(String(error.message).startsWith('fetch failed')?'无法连接官方认证服务或已有桥接，请检查网络和 17653 服务':String(error.message).slice(0,300)):'未连接到已有 Codex 桥接，请先启动 17653 桥接服务'});}finally{clearTimeout(timer);}
+      return;
+    }
+    if(req.method!=='GET')return send(405,{error:'方法不允许'});
+    try{
+      const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+      const relative=decodeURIComponent(pathname==='/'?'/index.html':pathname);
+      const base=path.join(ROOT,'www'),file=path.resolve(base,'.'+relative);
+      if(!file.startsWith(base+path.sep))return send(403,{error:'路径不允许'});
+      if(!(await stat(file)).isFile())return send(404,{error:'文件不存在'});
+      const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.bcmap':'application/octet-stream','.ttf':'font/ttf','.pfb':'application/octet-stream','.wasm':'application/wasm'}[path.extname(file)];
+      if(!mime)return send(404,{error:'文件不存在'});
+      res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-cache'});res.end(await readFile(file));
+    }catch{send(404,{error:'文件不存在'});}
+  });
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const network=await configureProxy();
+  if(network.enabled)Object.assign(process.env,{HTTP_PROXY:network.url,HTTPS_PROXY:network.url,ALL_PROXY:network.url,http_proxy:network.url,https_proxy:network.url,all_proxy:network.url,NO_PROXY:network.noProxy,no_proxy:network.noProxy,NODE_USE_ENV_PROXY:'1'});
+  let local,localError;
+  if(process.env.BAIYUJING_BRIDGE_ROOT){try{local=await startLocalCodex(process.env.BAIYUJING_BRIDGE_ROOT);console.log('本地 Codex 工作进程将继承当前代理设置。');}catch(error){localError=error;console.error('本地 Codex 未就绪，请检查已有桥接安装。ChatGPT 账号模式仍可使用。');}}
+  const bridgeOptions=local?{upstreamPort:local.port,fetcher:local.fetcher}:localError?{fetcher:async()=>{throw localError;}}:{};
+  const server=createConnector(bridgeOptions);server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'17654 端口已占用，请检查已有白玉京连接层。':e.message);local?.close();process.exitCode=1;});server.listen(17654,'127.0.0.1',()=>console.log('白玉京 AI 连接层 1.6.0 已启动：http://127.0.0.1:17654。'+(network.enabled?'外部请求代理：'+network.url+'；本机桥接直连。':'代理已关闭。')+'ChatGPT 账号无需填写密钥；本地 Codex 模式使用原有桥接密钥。'));
+  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{server.closeAllConnections();server.close();await local?.close();process.exit();});
+}
+
