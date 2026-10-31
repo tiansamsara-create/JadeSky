@@ -38,3 +38,11 @@ test('ChatGPT 连接无需 Codex 桥接，未确认仍被拒绝',async()=>{
     const {token}=await result.json();const status=await fetch(origin+'/siwc/status',{headers:{Origin:origin,Authorization:'Bearer '+token}});assert.equal(status.status,200);assert.equal(upstreamCalls,0);
   }finally{server.closeAllConnections();server.close();}
 });
+
+test('localhost 主页可完成同端口本机确认，其他端口仍被拒绝',async()=>{
+ const port=17655,pairing=new BrowserPairing({port}),attempt=await createConnectionAttempt({provider:'chatgpt',endpoint:'http://localhost:'+port+'/siwc'},'http://localhost:'+port+'/');
+ const html=pairing.begin(new URL(attempt.url).searchParams),csrf=/name="csrf" value="([^"]+)"/.exec(html)[1],params=new URLSearchParams({state:attempt.state,csrf});
+ assert.throws(()=>pairing.approve(params,'http://localhost:17654'),/有效的本机来源/);
+ assert.equal(pairing.approve(params,'http://localhost:'+port),'http://localhost:'+port+'/#byj-connect='+attempt.state);
+ const proof=pairing.redeem({state:attempt.state,verifier:attempt.verifier},'http://localhost:'+port);assert(pairing.verify('Bearer '+proof.token,'http://localhost:'+port));
+});
