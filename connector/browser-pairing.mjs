@@ -6,7 +6,7 @@ const hash=value=>createHash('sha256').update(value).digest('base64url');
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const getOrigin=value=>{const u=new URL(value);return u.protocol==='chrome-extension:'?u.protocol+'//'+u.host:u.origin;};
 export class BrowserPairing{
-  constructor({port=17654,now=()=>Date.now(),vault=null}={}){this.port=port;this.now=now;this.vault=vault;this.pending=new Map();this.tokens=new Map();this.flush=Promise.resolve();this.ready=this.load();}
+  constructor({port=17655,now=()=>Date.now(),vault=null}={}){this.port=port;this.now=now;this.vault=vault;this.pending=new Map();this.tokens=new Map();this.flush=Promise.resolve();this.ready=this.load();}
   async load(){const saved=await this.vault?.load();for(const [key,value]of saved?.tokens||[])if(value.expires>this.now())this.tokens.set(key,value);}
   persist(){this.flush=this.vault?this.vault.save({tokens:[...this.tokens]}):Promise.resolve();return this.flush;}
   extend(authorization,days){const token=String(authorization||'').replace(/^Bearer /,'');const record=this.tokens.get(hash(token));if(!record)throw Error('本机连接已过期');record.expires=this.now()+retentionDays(days)*DAY;this.persist();return record.expires;}

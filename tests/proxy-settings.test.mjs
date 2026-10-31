@@ -56,7 +56,7 @@ test('模型回答中拒绝更改；代理应用中拒绝新模型请求和并�
   }finally{releaseAnswer();releaseApply();server.closeAllConnections();await new Promise(r=>server.close(r));await f.close();}
 });
 test('前端代理配置独立于 GPT 凭据，并报告旧版连接层',async()=>{
-  assert.equal(proxySettingsURL('chrome-extension://example/index.html'),'http://127.0.0.1:17654/network/proxy');
+  assert.equal(proxySettingsURL('chrome-extension://example/index.html'),'http://127.0.0.1:17655/network/proxy');
   assert.equal(proxySettingsURL('http://localhost:17674/'),'http://localhost:17674/network/proxy');
   const requests=[],client=new ProxySettingsClient({pageURL:'https://baiyujing.example/',fetcher:async function(url,options){assert.equal(this,undefined);requests.push(options);return Response.json(options.method==='GET'?{enabled:true,port:7897,csrfToken:'fixture-token'}:{enabled:false,port:7898});}});
   await client.save({enabled:false,port:7898});assert.equal(requests.length,2);assert.equal(requests[1].headers[PROXY_TOKEN_HEADER],'fixture-token');assert(!requests[1].headers.Authorization);assert.equal(requests[1].credentials,'omit');assert.equal(requests[1].redirect,'error');

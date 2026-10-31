@@ -1,5 +1,5 @@
 import {userParts,responsesMessages,MAX_REQUEST_BYTES} from './attachments.mjs';
-export const LOCAL_ENDPOINT='http://127.0.0.1:17654/v1';
+export const LOCAL_ENDPOINT='http://127.0.0.1:17655/v1';
 export function endpointURL(value,protocol='chat'){
   const u=new URL(value.trim());
   if(u.username||u.password||u.search||u.hash)throw Error('接口地址不能包含用户名、密码、查询参数或片段');

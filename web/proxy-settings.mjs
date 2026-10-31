@@ -1,4 +1,4 @@
-const DEFAULT_ORIGIN='http://127.0.0.1:17654';
+const DEFAULT_ORIGIN='http://127.0.0.1:17655';
 export function proxySettingsURL(pageURL){
   const page=new URL(pageURL),local=page.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(page.hostname);
   return (local?page.origin:DEFAULT_ORIGIN)+'/network/proxy';
@@ -13,7 +13,7 @@ export class ProxySettingsClient{
     const fetcher=this.fetcher;
     let response;try{response=await fetcher(this.url,{method:body?'POST':'GET',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json','X-Baiyujing-Proxy-Token':this.token}:{})},...(body?{body:JSON.stringify(body)}:{}),credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});}catch{throw Error('无法连接本地服务，请先运行“启动AI连接.cmd”，并允许浏览器访问本机网络');}
     let value;try{value=await response.json();}catch{throw Error('本地连接层未返回代理配置，请更新至 1.6.1 并重启');}
-    if(!response.ok){if([404,426].includes(response.status))throw Error('请更新本地连接包至 1.6.1 或更高版本并重新启动');throw Error(value.error||'代理设置请求失败');}
+    if(!response.ok){if([404,426].includes(response.status))throw Error('请更新本地连接包至 1.6.1 或更高版本并重新启动');throw Error(typeof value.error==='string'?value.error:value.error?.message||'代理设置请求失败');}
     return value;
   }
   async load(){const value=await this.request();this.token=value.csrfToken;return value;}

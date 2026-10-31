@@ -18,9 +18,9 @@ test('确认页面允许浏览器保留真实来源，完整表单确认、跳�
   }finally{server.closeAllConnections();server.close();}
 });
 test('本机连接必须点击确认，校验来源及 PKCE，只能兑换一次并会过期',async()=>{
-  let now=100000;const pairing=new BrowserPairing({now:()=>now}),attempt=await createConnectionAttempt({provider:'chatgpt',endpoint:'http://127.0.0.1:17654/siwc'},'http://127.0.0.1:17654/');
+  let now=100000;const pairing=new BrowserPairing({now:()=>now}),attempt=await createConnectionAttempt({provider:'chatgpt',endpoint:'http://127.0.0.1:17655/siwc'},'http://127.0.0.1:17655/');
   assert(!attempt.url.includes(attempt.verifier));const page=pairing.begin(new URL(attempt.url).searchParams),csrf=/name="csrf" value="([^"]+)"/.exec(page)[1];
-  const proof={state:attempt.state,verifier:attempt.verifier},origin='http://127.0.0.1:17654';
+  const proof={state:attempt.state,verifier:attempt.verifier},origin='http://127.0.0.1:17655';
   assert.throws(()=>pairing.redeem(proof,origin));assert.throws(()=>pairing.approve(new URLSearchParams({state:attempt.state,csrf}),'https://evil.example'));
   pairing.approve(new URLSearchParams({state:attempt.state,csrf}),origin);assert.throws(()=>pairing.redeem({...proof,verifier:'wrong'},origin));assert.throws(()=>pairing.redeem(proof,'https://evil.example'));
   const {token}=pairing.redeem(proof,origin);assert(pairing.verify('Bearer '+token,origin));assert(!pairing.verify('Bearer '+token,'https://evil.example'));assert.throws(()=>pairing.redeem(proof,origin));now+=7*86400000+1;assert(!pairing.verify('Bearer '+token,origin));

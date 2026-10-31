@@ -7,7 +7,7 @@ import path from 'node:path';import os from 'node:os';
 const ISSUER='https://auth.openai.com',RESOURCE='https://api.openai.com/v1';
 const SCOPES='openid profile email offline_access resource.invoke chatgpt.tokens.use.direct';
 const b64=()=>randomBytes(32).toString('base64url');
-export function safeReturnURL(value,port=17654){
+export function safeReturnURL(value,port=17655){
   const url=new URL(value||'http://127.0.0.1:'+port+'/');
   const origins=new Set(['https://baiyujing-start-tians.tiansamsara.chatgpt.site','https://baiyujing-start-tians.roundshrew.chatgpt.site','http://127.0.0.1:'+port,'http://localhost:'+port,'http://127.0.0.1:8766','chrome-extension://blgciodjmkfpkkmkimjbhiecnjhbakpk']);
   const origin=url.protocol==='chrome-extension:'?url.protocol+'//'+url.host:url.origin;
@@ -51,7 +51,7 @@ export async function readResponseStream(response){
   if(!answer?.trim())throw Error('ChatGPT 没有返回文本回答');return answer.trim();
 }
 export class ChatGPTAuth{
-  constructor({metadataPath=path.join(process.env.LOCALAPPDATA||os.tmpdir(),'BaiyujingAI','accounts.json'),fetcher=fetch,port=17654,sessionVault=process.platform==='win32'?new SessionVault(metadataPath+'.sessions.dpapi'):null,now=()=>Date.now()}={}){
+  constructor({metadataPath=path.join(process.env.LOCALAPPDATA||os.tmpdir(),'BaiyujingAI','accounts.json'),fetcher=fetch,port=17655,sessionVault=process.platform==='win32'?new SessionVault(metadataPath+'.sessions.dpapi'):null,now=()=>Date.now()}={}){
     this.vault=sessionVault;this.now=now;this.metadataPath=metadataPath;this.fetcher=fetcher;this.port=port;this.sessions=new Map();this.pending=new Map();this.refreshes=new Map();this.active=null;this.error='';this.ready=this.load();
   }
   async load(){try{this.metadata=JSON.parse(await readFile(this.metadataPath,'utf8'));if(!this.metadata.hostId||!Array.isArray(this.metadata.accounts))throw Error();}catch{this.metadata={hostId:'urn:uuid:'+randomUUID(),accounts:[]};}

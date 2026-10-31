@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "白玉京 · 新标签页",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "白玉京新标签页，支持农历、天气、收藏、普通搜索及 ChatGPT 账号 / 本地 Codex / 自定义 API 连续问答。",
   "chrome_url_overrides": {
     "newtab": "index.html"

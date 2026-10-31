@@ -1,3 +1,4 @@
+import {connectorOrigin,migrateChatGPTEndpoint,checkLoginService} from './local-service.mjs';
 import {initProxySettings} from './proxy-settings.mjs';
 import {ConversationStore,safeConnection,conversationTitle,connectionLabel} from './conversations.mjs';
 import {LOCAL_ENDPOINT,endpointURL,extractAnswer,buildBody,requestJSON,redactError} from './ai-core.mjs';
@@ -7,10 +8,11 @@ import {normalizeModel,effortNames} from './model-catalog.mjs';
 import {createConnectionAttempt} from './browser-connection.mjs';
 const el=id=>document.getElementById(id), SETTINGS='baiyujing.ai.config.v1', SECRETS='baiyujing.ai.keys.v1';
 const proxyControls=initProxySettings({getNode:el});
-const seed={provider:'local',profiles:{local:{endpoint:LOCAL_ENDPOINT,model:'',effort:'',webSearch:false,protocol:'chat'},api:{endpoint:'',model:'',protocol:'chat'},chatgpt:{endpoint:'http://127.0.0.1:17654/siwc',model:'',protocol:'chat',accountId:'',accountLabel:'',rememberDays:7}}};
+const seed={provider:'local',profiles:{local:{endpoint:LOCAL_ENDPOINT,model:'',effort:'',webSearch:false,protocol:'chat'},api:{endpoint:'',model:'',protocol:'chat'},chatgpt:{endpoint:connectorOrigin(location.href)+'/siwc',model:'',protocol:'chat',accountId:'',accountLabel:'',rememberDays:7}}};
 let settings=structuredClone(seed),keys={},catalog=[],history=[],searchMode='search',controller=null,requestGeneration=0,lastFailure=false;
 try{const s=JSON.parse(localStorage.getItem(SETTINGS));if(s?.profiles&&['local','api','chatgpt'].includes(s.provider)){settings.provider=s.provider;for(const p of ['local','api','chatgpt'])settings.profiles[p]={...seed.profiles[p],...s.profiles[p]};}}catch{}
 try{keys={...JSON.parse(localStorage.getItem(SECRETS)||'{}'),...JSON.parse(sessionStorage.getItem(SECRETS)||'{}')};}catch{}
+settings.profiles.chatgpt.endpoint=migrateChatGPTEndpoint(settings.profiles.chatgpt.endpoint,location.href);
 const secretID=c=>c.provider+'|'+endpointURL(c.endpoint,c.protocol).base;
 const active=()=>({...settings.profiles[settings.provider],provider:settings.provider});
 const keyFor=c=>{try{const item=keys[secretID(c)];return item?.expiresAt&&item.expiresAt<=Date.now()?'':item?.key||'';}catch{return '';}};
@@ -33,7 +35,7 @@ function fillConfig(){
   el('ai-local-help').hidden=p!=='local';el('ai-credentials').hidden=p==='chatgpt';el('ai-local-options').hidden=p!=='local';el('ai-protocol-label').hidden=p!=='api';el('ai-chatgpt-options').hidden=p!=='chatgpt';
   el('ai-forget-key').textContent=p==='chatgpt'?'断开本机连接':'清除已存密钥';
   el('ai-key-label').textContent=p==='local'?'本地连接密钥':p==='chatgpt'?'本机连接密钥（不是 API Key）':'API Key';
-  el('ai-endpoint-help').textContent=p==='local'?'网页连接层默认 http://127.0.0.1:17654/v1，复用已有 17653 Codex 桥接。':p==='chatgpt'?'账号登录通过本机连接层处理，账号凭证不会返回网页。':'填写服务商给你的 API 基础地址或完整请求地址。';
+  el('ai-endpoint-help').textContent=p==='local'?'网页连接层默认 http://127.0.0.1:17655/v1，复用已有 17653 Codex 桥接。':p==='chatgpt'?'账号登录通过本机连接层处理，账号凭证不会返回网页。':'填写服务商给你的 API 基础地址或完整请求地址。';
   let secret;try{secret=keys[secretID(c)]}catch{}
   el('ai-key').value=keyFor(c);el('ai-remember-key').checked=secret?.remember===true;el('ai-key').type='password';el('ai-key-show').textContent='显示密钥';
   catalog=(c.models||[]).map(normalizeModel).filter(Boolean);fillModelOptions();modelMeta(c.effort||'');status('');
@@ -142,8 +144,7 @@ async function redeemConnection(attempt){
 async function ensureChatGPTConnection(c){
   if(el('ai-key').value){try{await chatgptRequest('/status');return true;}catch(e){if(!e.message.includes('HTTP 401'))throw e;el('ai-key').value='';delete keys[secretID(c)];}}
   await allowEndpoint(c);
-  let health;try{health=await requestJSON(endpointURL(c.endpoint).base+'/pair/health',{signal:AbortSignal.timeout(10000)});}catch{throw Error('请先运行新版本地连接包中的“启动AI连接.cmd”。本机服务需要保持运行，无需任何连接密钥。');}
-  if(!health.pairing)throw Error('请更新本地连接包到 1.3 版并重新启动。');
+  await checkLoginService(endpointURL(c.endpoint).base,{signal:AbortSignal.timeout(10000)});
   const attempt=await createConnectionAttempt(c,location.href);sessionStorage.setItem('baiyujing.ai.pair-draft',JSON.stringify(attempt));
   el('ai-account-status').textContent='请在本机确认页点击“允许本机连接并继续”，之后将自动进入官方登录。';
   if(location.protocol==='chrome-extension:'&&globalThis.chrome?.tabs?.create){
