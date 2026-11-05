@@ -1,3 +1,4 @@
+import {ServiceError,responseError,terminalRefreshCodes} from './service-errors.mjs';
 import {SessionVault,retentionDays,DAY} from './session-vault.mjs';
 import {responsesMessages} from './www/attachments.mjs';
 import {normalizeModel,effortNames} from './www/model-catalog.mjs';
@@ -39,10 +40,9 @@ export async function readResponseStream(response){
     if(event.type==='response.output_text.delta')text+=event.delta||'';
     if(['error','response.failed','response.incomplete'].includes(event.type)){
       const code=event.response?.error?.code||event.error?.code||event.code;
-      if(['subscription_sharing_usage_limit_exceeded','subscription_sharing_usage_unavailable'].includes(code))throw Error('ChatGPT 套餐额度不足或尚未启用，请在 ChatGPT 用量设置中检查授权与限额');
-      throw Error('ChatGPT 未完成回答，请检查账号授权或稍后重试');
+      throw responseError({error:{...event.response?.error,...event.error,code}},502);
     }
-    if(event.type==='response.completed')completed=event.response;
+    if(event.type==='response.completed'){if(event.response?.status&&event.response.status!=='completed')throw new ServiceError('模型未完成回答，请重试。',{status:502});completed=event.response;}
   };
   for await(const chunk of response.body){buffer+=decoder.decode(chunk,{stream:true});let match;while((match=/\r?\n\r?\n/.exec(buffer))){consume(buffer.slice(0,match.index));buffer=buffer.slice(match.index+match[0].length);}}
   buffer+=decoder.decode();if(buffer.trim())consume(buffer);
@@ -54,26 +54,27 @@ export class ChatGPTAuth{
   constructor({metadataPath=path.join(process.env.LOCALAPPDATA||os.tmpdir(),'BaiyujingAI','accounts.json'),fetcher=fetch,port=17655,sessionVault=process.platform==='win32'?new SessionVault(metadataPath+'.sessions.dpapi'):null,now=()=>Date.now()}={}){
     this.vault=sessionVault;this.now=now;this.metadataPath=metadataPath;this.fetcher=fetcher;this.port=port;this.sessions=new Map();this.pending=new Map();this.refreshes=new Map();this.active=null;this.error='';this.ready=this.load();
   }
-  async load(){try{this.metadata=JSON.parse(await readFile(this.metadataPath,'utf8'));if(!this.metadata.hostId||!Array.isArray(this.metadata.accounts))throw Error();}catch{this.metadata={hostId:'urn:uuid:'+randomUUID(),accounts:[]};}
-    const saved=await this.vault?.load();if(this.vault?.error)this.error=this.vault.error;
-    if(saved?.sessions){for(const [id,session]of saved.sessions)if(this.metadata.accounts.some(a=>a.id===id)&&session.rememberUntil>this.now()&&typeof session.accessToken==='string')this.sessions.set(id,session);this.active=this.sessions.has(saved.active)?saved.active:null;if(this.sessions.size!==saved.sessions.length)await this.persistSessions();}
+  async load(){try{this.metadata=JSON.parse((await readFile(this.metadataPath,'utf8')).replace(/^\uFEFF/,''));if(!this.metadata.hostId||!Array.isArray(this.metadata.accounts))throw Error();}catch{this.metadata={hostId:'urn:uuid:'+randomUUID(),accounts:[]};}
+    const saved=await this.vault?.load();for(const [state,pending] of saved?.pending||[])if(pending.expires>this.now())this.pending.set(state,pending);if(this.vault?.error)this.error=this.vault.error;
+    if(saved?.sessions){for(const [id,session]of saved.sessions)if(this.metadata.accounts.some(a=>a.id===id)&&session.rememberUntil>this.now()&&typeof session.accessToken==='string')this.sessions.set(id,session);this.active=this.metadata.accounts.some(a=>a.id===saved.active)?saved.active:null;if(this.sessions.size!==saved.sessions.length)await this.persistSessions();}
   }
-  async persistSessions(){if(this.vault)await this.vault.save({active:this.active,sessions:[...this.sessions]});}
+  async persistSessions(){if(this.vault)await this.vault.save({active:this.active,sessions:[...this.sessions],pending:[...this.pending]});}
   async retention(days){await this.ready;const session=this.sessions.get(this.active);if(!session)throw Error('请先登录 ChatGPT 账号');if(session.rememberUntil&&session.rememberUntil<=this.now()){this.sessions.delete(this.active);await this.persistSessions();throw Error('登录保持期限已到，请重新登录');}session.rememberDays=retentionDays(days);session.rememberUntil=this.now()+session.rememberDays*DAY;await this.persistSessions();return this.status();}
 
   async save(){await mkdir(path.dirname(this.metadataPath),{recursive:true});const tmp=this.metadataPath+'.'+randomUUID()+'.tmp';await writeFile(tmp,JSON.stringify(this.metadata),{mode:0o600});await rename(tmp,this.metadataPath);}
-  async json(url,options={}){const r=await this.fetcher(url,{...options,redirect:'error',signal:options.signal||AbortSignal.timeout(20000)});let data;try{data=await r.json()}catch{throw Error('官方服务返回内容无法解析');}if(!r.ok){const code=data.error?.code||data.error;throw Error(typeof code==='string'&&/^[a-z_]{1,90}$/.test(code)?'官方授权请求失败：'+code:'官方授权请求失败（HTTP '+r.status+'）');}return data;}
+  async json(url,options={}){let r;try{const fetcher=this.fetcher;r=await fetcher(url,{...options,redirect:'error',signal:options.signal||AbortSignal.timeout(20000)});}catch(error){if(options.signal?.aborted)throw error;throw new ServiceError('暂时无法连接官方服务，请检查代理和网络。已保留现有登录。',{status:503,action:'retry'});}let data;try{data=await r.json()}catch{throw new ServiceError('官方服务返回内容无法解析，请稍后重试。',{status:r.ok?502:r.status,requestId:r.headers.get('x-request-id')||'',action:'retry'});}if(!r.ok)throw responseError(data,r.status,r.headers,new URLSearchParams(options.body).get('refresh_token')||'');return data;}
   async discovery(){if(this.oidc)return this.oidc;const d=await this.json(ISSUER+'/.well-known/openid-configuration');if(d.issuer!==ISSUER)throw Error('认证发现文档签发者不匹配');for(const k of ['authorization_endpoint','token_endpoint','jwks_uri','revocation_endpoint'])officialURL(d[k]);return this.oidc=d;}
   async status(){await this.ready;let changed=false;for(const [id,session]of this.sessions)if(session.rememberUntil&&session.rememberUntil<=this.now()){this.sessions.delete(id);changed=true;}if(changed)await this.persistSessions();const selected=this.metadata.accounts.find(a=>a.id===this.active);const session=this.sessions.get(this.active);return {accounts:this.metadata.accounts.map(a=>({id:a.id,label:a.label,connected:this.sessions.has(a.id),planEnabled:this.sessions.get(a.id)?.scopes.includes('chatgpt.tokens.use.direct')===true})),active:this.active,connected:!!session,planEnabled:session?.scopes.includes('chatgpt.tokens.use.direct')===true,label:selected?.label||'',rememberUntil:session?.rememberUntil||null,rememberDays:session?.rememberDays||7,persistent:!!this.vault,error:this.error};}
-  async start(accountId,returnURL,days=7){await this.ready;const returnTo=safeReturnURL(returnURL,this.port);this.error='';await this.save();const d=await this.discovery();for(const [state,p] of this.pending)if(p.expires<Date.now())this.pending.delete(state);if(this.pending.size>=5)throw Error('登录请求过多，请等待之前的授权完成');
+  async start(accountId,returnURL,days=7,reauthorize=false){await this.ready;const returnTo=safeReturnURL(returnURL,this.port);this.error='';await this.save();const d=await this.discovery();for(const [state,p] of this.pending)if(p.expires<this.now())this.pending.delete(state);if(this.pending.size>=5)throw Error('登录请求过多，请等待之前的授权完成');
     const account=accountId?this.metadata.accounts.find(a=>a.id===accountId):null;if(accountId&&!account)throw Error('所选账号不存在');const state=b64(),nonce=b64(),verifier=b64(),redirect='http://127.0.0.1:'+this.port+'/auth/callback';
-    this.pending.set(state,{state,nonce,verifier,redirect,account,returnTo,rememberDays:retentionDays(days),expires:Date.now()+600000});
+    this.pending.set(state,{state,nonce,verifier,redirect,account,returnTo,rememberDays:retentionDays(days),expires:this.now()+600000});
     const url=new URL(d.authorization_endpoint);const params={client_id:account?.clientId||'dynamic_agent_client',ext_agent_host_id:this.metadata.hostId,response_type:'code',redirect_uri:redirect,scope:SCOPES,resource:RESOURCE,state,nonce,code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url')};
     if(!account)params.agent_name_hint='白玉京';else if(account.email)params.login_hint=account.email;
+    if(reauthorize===true)params.prompt='consent';
     for(const [k,v]of Object.entries(params))url.searchParams.set(k,v);
-    return {url:url.href};
+    await this.persistSessions();return {url:url.href};
   }
-  async callback(params){await this.ready;const state=params.get('state'),pending=this.pending.get(state);if(!pending||pending.expires<Date.now())throw Error('登录请求已过期或校验失败，请重新点击登录');this.pending.delete(state);
+  async callback(params){await this.ready;const state=params.get('state'),pending=this.pending.get(state);if(!pending||pending.expires<this.now())throw Error('登录请求已过期或校验失败，请重新点击登录');this.pending.delete(state);await this.persistSessions();
     try{
       if(params.has('error'))throw Error(params.get('error')==='access_denied'?'你取消了本次授权，原有登录保持不变':'官方登录未完成，请重试');
       const clientId=params.get('client_id')||pending.account?.clientId;
@@ -94,8 +95,9 @@ export class ChatGPTAuth{
     if(!this.refreshes.has(id)){const promise=(async()=>{if(!session.refreshToken)throw Error('登录已过期，请重新登录');const d=await this.discovery();const t=await this.json(d.token_endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',client_id:account.clientId,refresh_token:session.refreshToken,resource:RESOURCE}).toString(),signal});
       if(typeof t.access_token!=='string'||!Number.isFinite(t.expires_in)||t.expires_in<=0)throw Error('续期响应无效，请重新登录');
       if(t.id_token){const jwks=await this.json(d.jwks_uri);verifyIDToken(t.id_token,jwks,{clientId:account.clientId,subject:account.subject});}
+      if(this.sessions.get(id)!==session)throw new ServiceError('账号连接已更改，请刷新状态。',{status:409});
       const updated={...session,accessToken:t.access_token,refreshToken:t.refresh_token||session.refreshToken,idToken:t.id_token||session.idToken,expiresAt:this.now()+t.expires_in*1000,scopes:t.scope?String(t.scope).split(/\s+/):session.scopes};this.sessions.set(id,updated);await this.persistSessions();return updated.accessToken;
-    })().catch(async error=>{if(/invalid_grant|invalid_refresh_token|refresh_token_(expired|invalidated|reused)|token_expired/.test(error.message)){this.sessions.delete(id);await this.persistSessions();}throw error;}).finally(()=>this.refreshes.delete(id));this.refreshes.set(id,promise);}return this.refreshes.get(id);
+    })().catch(async error=>{if(terminalRefreshCodes.has(error.code)||(!error.code&&/invalid_grant|invalid_refresh_token|refresh_token_(expired|invalidated|reused)|token_expired/.test(error.message))){this.sessions.delete(id);await this.persistSessions();}throw error;}).finally(()=>this.refreshes.delete(id));this.refreshes.set(id,promise);}return this.refreshes.get(id);
   }
   async models(signal){const token=await this.access(signal);const data=await this.json(RESOURCE+'/models',{headers:{Authorization:'Bearer '+token},signal});const models=Array.isArray(data.models)?data.models:[];return {data:models.filter(m=>m.visibility==='list'&&m.slug).map(normalizeModel).filter(Boolean)};}
   async answer(body,signal){if(typeof body.model!=='string'||body.model.length>200||!Array.isArray(body.messages)||body.messages.length>200||!body.messages.length)throw Error('对话格式错误');for(const m of body.messages){
@@ -112,7 +114,7 @@ export class ChatGPTAuth{
     if(body.reasoning_effort&&!(body.reasoning_effort in effortNames))throw Error('思考程度格式错误');
     if(!body.account_id||body.account_id!==this.active)throw Error('ChatGPT 账号已切换，请在连接设置中刷新账号并保存后再提问');
     const token=await this.access(signal,body.account_id);const r=await this.fetcher(RESOURCE+'/responses',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'text/event-stream'},body:JSON.stringify({model:body.model,input:responsesMessages(body.messages),store:false,stream:true,...(body.reasoning_effort?{reasoning:{effort:body.reasoning_effort}}:{})}),signal,redirect:'error'});
-    if(!r.ok){if(r.status===401)throw Error('ChatGPT 登录过期，请重新登录');if(r.status===429)throw Error('ChatGPT 额度不足或请求过快，请检查用量设置');throw Error('ChatGPT 请求失败（HTTP '+r.status+'）');}
+    if(!r.ok){let payload;try{payload=await r.json()}catch{payload={message:'ChatGPT 请求失败'};}throw responseError(payload,r.status,r.headers,token);}
     const content=await readResponseStream(r);return {choices:[{finish_reason:'stop',message:{role:'assistant',content}}]};
   }
   async logout(){await this.ready;const id=this.active,s=this.sessions.get(id),a=this.metadata.accounts.find(x=>x.id===id);let revoked=!s?.refreshToken;if(s?.refreshToken&&a){try{const d=await this.discovery();for(let i=0;i<2;i++){const r=await this.fetcher(d.revocation_endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:s.refreshToken,token_type_hint:'refresh_token',client_id:a.clientId}).toString(),redirect:'error',signal:AbortSignal.timeout(10000)});if(r.status===200){revoked=true;break;}}}catch{}}

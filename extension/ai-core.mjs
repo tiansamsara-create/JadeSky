@@ -50,6 +50,6 @@ export async function requestJSON(url,{key='',body,signal,fetcher=fetch}={}){
   const raw=await response.text();let data;try{data=JSON.parse(raw)}catch{throw Error('接口返回了非 JSON 内容（HTTP '+response.status+'），请检查 API 地址')}
   if(!response.ok){const detail=typeof data.error==='string'?data.error:data.error?.message||data.message;
     const hint=response.status===401?'密钥无效或未填写':response.status===403?'来源或模型访问被拒绝':response.status===429?'请求过于频繁或额度不足':response.status===504?'模型响应超时':'请求失败';
-    throw Error(redactError(hint+'（HTTP '+response.status+'）'+(detail?'：'+detail:''),key));}
+    const error=Error(redactError(hint+'（HTTP '+response.status+'）'+(detail?'：'+detail:''),key));Object.assign(error,{status:response.status,code:data.error?.code||data.code||'',requestId:data.error?.requestId||response.headers.get('x-request-id')||'',action:data.error?.action||'',retryAfter:data.error?.retryAfter??response.headers.get('retry-after')??null});throw error;}
   return data;
 }
