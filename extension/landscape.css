@@ -1,0 +1,71 @@
+.center .clock-area {
+  position: relative;
+  isolation: isolate;
+  height: clamp(214px, 29vh, 324px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  border: 1px solid #b3a078;
+  box-shadow: 0 9px 30px #25463f26, 0 1px 0 #fff9;
+}
+.pavilion-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 76% 30%,#ffeed1,transparent 65%),linear-gradient(160deg,#97b4ae,#d2dbc7 60%,#ece6c8);
+}
+.pavilion-stage::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #fff2c66b;
+  pointer-events: none;
+}
+#pavilion {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  cursor: grab;
+  touch-action: pan-y;
+}
+#pavilion:active {cursor: grabbing}
+#pavilion:focus-visible {outline-offset: -5px}
+.scene-expand {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 2;
+  border: 1px solid #f0e5c48c;
+  border-radius: 4px;
+  padding: 5px 12px;
+  color: #fff6d9;
+  background: #244b46;
+  font: 14px var(--kai);
+}
+.scene-expand:hover {background:#173c38;color:white}
+.observatory-clock {
+  pointer-events: none;
+  position:absolute;
+  top:44%;
+  right:4.5%;
+  width:42%;
+  transform:translateY(-50%);
+  color:#183b36;
+}
+.observatory-clock .clock-caption {font-size:13px;letter-spacing:.21em;color:inherit}
+.observatory-clock #clock {font:clamp(46px,5.8vw,96px)/1.04 Georgia,serif;color:inherit;text-shadow:0 1px #fff4}
+.page .observatory-clock p {margin:9px auto 0;font:14px/1.6 var(--kai);letter-spacing:.06em;color:inherit;text-wrap:balance;max-width:15em}
+body[data-theme=night] .pavilion-stage {background:radial-gradient(ellipse at 76% 30%,#60787c,transparent 55%),linear-gradient(160deg,#172e40,#395963 70%,#6e8781)}
+body[data-theme=night] .observatory-clock {color:#fff7e2;text-shadow:0 1px 8px #173441}
+body[data-theme=night] .observatory-clock #clock {color:inherit}
+#landscape-dialog {width:min(1120px,94vw);max-width:94vw;height:min(80svh,720px);max-height:88svh;border:1px solid #ae9a68;border-radius:10px;padding:0;overflow:hidden}
+#landscape-dialog::backdrop {background:#102923cb;backdrop-filter:blur(7px)}
+#landscape-dialog #pavilion {touch-action:none}
+@media(max-width:640px){.center .clock-area{height:195px}.observatory-clock #clock{font-size:clamp(40px,11vw,65px)}.page .observatory-clock p{font-size:12px}.observatory-clock .clock-caption{font-size:10px}.scene-expand{bottom:10px;right:10px}#landscape-dialog{height:min(64svh,140vw)}}
+
+.sky-scene {perspective: 1000px}
+.sky-image {transform: translate3d(var(--ambient-x),var(--ambient-y),-55px) scale(1.10)}
+.cloud-one {translate:calc(var(--ambient-x) * 2) calc(var(--ambient-y) * 2)}
+.cloud-two {translate:calc(var(--ambient-x) * 4) calc(var(--ambient-y) * 4)}
+@media(prefers-reduced-motion:reduce){.cloud-layer{translate:none}}

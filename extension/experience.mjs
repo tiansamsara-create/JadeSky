@@ -17,6 +17,22 @@ const particles=Array.from({length:34},()=>({x:Math.random(),y:Math.random(),rad
 function resize(){width=innerWidth;height=innerHeight;const ratio=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);context?.setTransform(ratio,0,0,ratio,0,0);}
 function draw(time){frame=0;if(!context||!motionOn()||document.hidden)return;frame=requestAnimationFrame(draw);if(time-lastTime<33)return;const dt=Math.min(66,time-lastTime||33);lastTime=time;context.clearRect(0,0,width,height);const night=body.dataset.theme==='night';
   for(const point of particles){point.y-=point.speed*dt;if(point.y<-.02){point.y=1.02;point.x=Math.random();}const alpha=(.22+Math.sin(time*.0007+point.phase)*.12)*(night?1.3:.8);context.beginPath();context.fillStyle=night?'rgba(237,223,164,'+alpha+')':'rgba(165,126,47,'+alpha+')';context.arc(point.x*width,point.y*height,point.radius,0,Math.PI*2);context.fill();}
+  // A flight of cranes crosses the sky at different distances from the camera.
+  for (let i = 0; i < 6; i++) {
+    const depth = 1 + i * .14;
+    const progress = (time * .000023 + i * .027) % 1;
+    const x = width * (progress * 1.45 - .18) + currentX * 4 / depth;
+    const y = height * (.28 + .09 * Math.sin(progress * 4 + i * .2)) + currentY * 3 / depth;
+    const span = Math.min(20, width * .022) / depth;
+    const wing = Math.sin(time * .0025 + i) * span * .52;
+    context.beginPath();
+    context.moveTo(x - span, y - wing);
+    context.quadraticCurveTo(x - span * .36, y - wing * .7, x, y + 2);
+    context.quadraticCurveTo(x + span * .46, y - wing * .4, x + span, y - wing);
+    context.strokeStyle = night ? '#c5cfbc99' : '#3c605e99';
+    context.lineWidth = 1.55 / depth;
+    context.stroke();
+  }
   currentX+=(targetX-currentX)*.045;currentY+=(targetY-currentY)*.045;body.style.setProperty('--ambient-x',currentX.toFixed(2)+'px');body.style.setProperty('--ambient-y',currentY.toFixed(2)+'px');
 }
 function restart(){cancelAnimationFrame(frame);frame=0;lastTime=0;if(motionOn()&&!document.hidden)frame=requestAnimationFrame(draw);else{context?.clearRect(0,0,width,height);body.style.setProperty('--ambient-x','0px');body.style.setProperty('--ambient-y','0px');}}
