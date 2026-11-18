@@ -1,71 +1,90 @@
+/* One continuous painting under the instruments, from the pine bough to the mist. */
+:root {
+  --scroll-art: url("assets/mountain-scroll.webp");
+  --rice: #f5ecda;
+  --pine: #263e38;
+  --brass: #9d7942;
+}
+body { background:#e6d9bf; }
+.sky-image, body[data-theme=night] .sky-image {
+  background:var(--scroll-art) center 47% / cover no-repeat;
+  inset:-10px;
+}
+.sky-veil {background:linear-gradient(180deg,#e8dfc810,transparent 55%,#2b393327);}
+#scroll-world {position:absolute;inset:0;width:100%;height:100%;opacity:.91}
+.cloud-one {opacity:.31;top:41vh;height:25vh}
+.cloud-two {opacity:.30}
+.sky-nav {position:relative;z-index:2;padding-top:18px}
+.brand-mark {background:#f5efdfed;color:#27403a;border-radius:3px;padding:7px 12px}
+.brand-mark>svg {color:#957440}
+.brand-mark small {color:#526459}
+.sky-nav-actions {background:#f7efdee6;border:1px solid #ae947453;border-radius:3px;padding:2px 7px;color:#30463c}
+.sky-nav-actions .tour-enter {border-radius:2px!important;padding:0 11px;border-right:1px solid #a58e694d;letter-spacing:.08em}
+.sky-nav-actions .tour-enter span {color:#886937}
+.sky-nav-actions #motion-toggle {border-radius:2px;padding:0 8px}
 .center .clock-area {
-  position: relative;
-  isolation: isolate;
-  height: clamp(214px, 29vh, 324px);
-  padding: 0;
-  overflow: hidden;
-  border-radius: 9px;
-  border: 1px solid #b3a078;
-  box-shadow: 0 9px 30px #25463f26, 0 1px 0 #fff9;
+  height:clamp(197px,27vh,292px);padding:0;display:grid;place-items:end center;
+  text-align:center;
 }
-.pavilion-stage {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: radial-gradient(ellipse at 76% 30%,#ffeed1,transparent 65%),linear-gradient(160deg,#97b4ae,#d2dbc7 60%,#ece6c8);
+.observatory-clock {padding:0 12px 7px;color:#203d37;text-shadow:0 1px 10px #fff5df}
+.observatory-clock .clock-caption {color:inherit;letter-spacing:.28em;font-size:12px;margin:0 0 7px}
+.observatory-clock #clock {font:clamp(82px,7.8vw,120px)/.98 Georgia,serif;color:inherit;letter-spacing:-.07em}
+.page .observatory-clock p {font:16px/1.6 var(--kai);letter-spacing:.1em;margin:8px 0;color:inherit}
+.page .glass {background:#f9f3e3ec;border:1px solid #a4936a66;border-radius:5px;box-shadow:0 5px 18px #233d3020}
+.page .search {border-left:3px solid #aa8049;border-radius:3px}
+.page .weather {border-top:2px solid #a08554}
+.page .calendar {border-top:2px solid #a08554}
+.page .bookmarks {background:#f3eedeea;border-radius:5px}
+.collection .tile {border-radius:3px;background:#fffaf04a}
+.quick .tile .icon {border-radius:10px;background:#faf5e8eb;border-color:#bcab8377}
+.quick .name {background:#fff6dfb8;border-radius:2px;padding-inline:5px}
+.stele .stone {background:linear-gradient(105deg,#b6b59a,#f1edd7 36%,#d3d4bb 80%,#b6bba0)}
+body[data-theme=night] .sky-image {filter:brightness(.50) saturate(.48) hue-rotate(12deg)}
+body[data-theme=night] .sky-veil {background:linear-gradient(180deg,#0c2039a1,#2447536b 54%,#101e2c9e)}
+body[data-theme=night] #scroll-world {filter:brightness(.72) saturate(.68)}
+body[data-theme=night] .observatory-clock {color:#fff5de;text-shadow:0 2px 16px #172c34}
+body[data-theme=night] .brand-mark,body[data-theme=night] .sky-nav-actions,
+body[data-theme=night] .page .glass,body[data-theme=night] .quick .tile .icon {background:#192e31ed;color:#ede7d9;border-color:#bca98255}
+body[data-theme=night] .brand-mark small,body[data-theme=night] .sky-day {color:#c6ccbb}
+body[data-theme=night] .quick .name {background:#183137ba}
+#landscape-dialog {
+  position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;
+  padding:0;border:0;border-radius:0;overflow:hidden;background:#e2d7c4;color:#fff5e0;
 }
-.pavilion-stage::after {
-  content: '';
-  position: absolute;
-  inset: 6px;
-  border: 1px solid #fff2c66b;
-  pointer-events: none;
+#landscape-dialog::backdrop {background:#263a34}
+.tour-land,.tour-land::before,.tour-land::after,#pavilion {position:absolute;inset:0;width:100%;height:100%}
+.tour-land {isolation:isolate;overflow:hidden}
+.tour-land::before {
+  content:'';background:var(--scroll-art) center/cover;
+  transform:scale(var(--journey-scale,1)) translateX(var(--journey-x,0%));z-index:-1;
 }
-#pavilion {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: transparent;
-  cursor: grab;
-  touch-action: pan-y;
+.tour-land::after {
+  content:'';pointer-events:none;
+  background:linear-gradient(0deg,#12272335,transparent 23%),radial-gradient(ellipse at 60% 85%,#f3dfbc3a,transparent 53%);
 }
-#pavilion:active {cursor: grabbing}
-#pavilion:focus-visible {outline-offset: -5px}
-.scene-expand {
-  position: absolute;
-  right: 14px;
-  bottom: 12px;
-  z-index: 2;
-  border: 1px solid #f0e5c48c;
-  border-radius: 4px;
-  padding: 5px 12px;
-  color: #fff6d9;
-  background: #244b46;
-  font: 14px var(--kai);
+body[data-theme=night] .tour-land::before {filter:brightness(.42) saturate(.56)}
+body[data-theme=night] .tour-land::after {background:linear-gradient(0deg,#142b386e,transparent 49%)}
+#pavilion {cursor:grab;touch-action:none}
+#pavilion:active {cursor:grabbing}
+#pavilion:focus-visible {outline-offset:-5px}
+.tour-bar {position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px clamp(16px,4vw,56px);background:linear-gradient(#182b30ae,transparent);pointer-events:none}
+.tour-bar>span {font:26px var(--kai);letter-spacing:.17em}
+.tour-bar div {display:flex;gap:8px;pointer-events:auto}
+.tour-bar button {font:14px var(--kai);padding:9px 14px;color:#fff3d8;background:#233a36df;border:1px solid #dbbd8477;border-radius:3px}
+@media(max-height:800px) and (min-width:981px){.center .clock-area{height:clamp(156px,24vh,196px)}.observatory-clock #clock{font-size:78px}}
+@media(max-width:640px){
+  .page{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);grid-template-rows:auto auto auto;gap:18px 12px}
+  .page .center{grid-column:1/-1;grid-row:1;padding:0}
+  .page .left,.page .calendar{grid-row:2}
+  .page .bookmarks{grid-row:3}
+  .center .clock-area{height:145px;place-items:center end}
+  .observatory-clock{width:60%;padding:0}
+  .observatory-clock #clock{font-size:clamp(50px,13vw,78px)}
+  .page .observatory-clock p{font-size:12px}
+  .sky-nav-actions .tour-enter{font-size:14px;padding:0 7px}
+  .sky-nav-actions{gap:0;padding:0 2px}
+  .sky-nav-actions #motion-toggle{padding:0 3px}
+  .brand-mark{padding:6px 8px}
+  .sky-nav .brand-mark small{display:none}
 }
-.scene-expand:hover {background:#173c38;color:white}
-.observatory-clock {
-  pointer-events: none;
-  position:absolute;
-  top:44%;
-  right:4.5%;
-  width:42%;
-  transform:translateY(-50%);
-  color:#183b36;
-}
-.observatory-clock .clock-caption {font-size:13px;letter-spacing:.21em;color:inherit}
-.observatory-clock #clock {font:clamp(46px,5.8vw,96px)/1.04 Georgia,serif;color:inherit;text-shadow:0 1px #fff4}
-.page .observatory-clock p {margin:9px auto 0;font:14px/1.6 var(--kai);letter-spacing:.06em;color:inherit;text-wrap:balance;max-width:15em}
-body[data-theme=night] .pavilion-stage {background:radial-gradient(ellipse at 76% 30%,#60787c,transparent 55%),linear-gradient(160deg,#172e40,#395963 70%,#6e8781)}
-body[data-theme=night] .observatory-clock {color:#fff7e2;text-shadow:0 1px 8px #173441}
-body[data-theme=night] .observatory-clock #clock {color:inherit}
-#landscape-dialog {width:min(1120px,94vw);max-width:94vw;height:min(80svh,720px);max-height:88svh;border:1px solid #ae9a68;border-radius:10px;padding:0;overflow:hidden}
-#landscape-dialog::backdrop {background:#102923cb;backdrop-filter:blur(7px)}
-#landscape-dialog #pavilion {touch-action:none}
-@media(max-width:640px){.center .clock-area{height:195px}.observatory-clock #clock{font-size:clamp(40px,11vw,65px)}.page .observatory-clock p{font-size:12px}.observatory-clock .clock-caption{font-size:10px}.scene-expand{bottom:10px;right:10px}#landscape-dialog{height:min(64svh,140vw)}}
-
-.sky-scene {perspective: 1000px}
-.sky-image {transform: translate3d(var(--ambient-x),var(--ambient-y),-55px) scale(1.10)}
-.cloud-one {translate:calc(var(--ambient-x) * 2) calc(var(--ambient-y) * 2)}
-.cloud-two {translate:calc(var(--ambient-x) * 4) calc(var(--ambient-y) * 4)}
-@media(prefers-reduced-motion:reduce){.cloud-layer{translate:none}}
+#scroll-world {mask-image:linear-gradient(to bottom,black 0%,black 39%,rgba(0,0,0,.68) 51%,transparent 69%)}

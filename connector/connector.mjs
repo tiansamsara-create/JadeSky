@@ -117,7 +117,7 @@ export function createConnector({port=17655,upstreamPort=17653,fetcher=fetch,loc
       const base=path.join(ROOT,'www'),file=path.resolve(base,'.'+relative);
       if(!file.startsWith(base+path.sep))return send(403,{error:'路径不允许'});
       if(!(await stat(file)).isFile())return send(404,{error:'文件不存在'});
-      const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.bcmap':'application/octet-stream','.ttf':'font/ttf','.pfb':'application/octet-stream','.wasm':'application/wasm'}[path.extname(file)];
+      const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.bcmap':'application/octet-stream','.ttf':'font/ttf','.pfb':'application/octet-stream','.wasm':'application/wasm'}[path.extname(file)];
       if(!mime)return send(404,{error:'文件不存在'});
       res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-cache',...(path.extname(file)==='.html'?{'Content-Security-Policy':"frame-ancestors 'none'; base-uri 'self'"}:{})});res.end(await readFile(file));
     }catch{send(404,{error:'文件不存在'});}

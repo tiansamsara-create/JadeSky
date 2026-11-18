@@ -1,6 +1,6 @@
 {
   "name": "baiyujing-start",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "白玉京浏览器起始页、浏览器扩展及本地 AI 连接",
   "scripts": {
