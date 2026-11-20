@@ -10,6 +10,7 @@ import {BrowserPairing} from './browser-pairing.mjs';
 import {configureProxy,activateProxy,proxyEnvironment} from './proxy-network.mjs';
 import {ProxyManager,PROXY_TOKEN_HEADER,validateProxyInput} from './proxy-manager.mjs';
 import {startLocalCodex} from './local-codex.mjs';
+const VERSION='2.3.0';
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 export const EXTENSION_ID='blgciodjmkfpkkmkimjbhiecnjhbakpk';
 export function isAllowedOrigin(origin,port=17655){return new Set(['https://baiyujing-start-tians.roundshrew.chatgpt.site','https://baiyujing-start-tians.tiansamsara.chatgpt.site','chrome-extension://'+EXTENSION_ID,'http://127.0.0.1:'+port,'http://localhost:'+port,'http://127.0.0.1:8766']).has(origin);}
@@ -92,7 +93,7 @@ export function createConnector({port=17655,upstreamPort=17653,fetcher=fetch,loc
         if(siwc){
           const expectedGet=['/siwc/status','/siwc/models','/siwc/pair/health'].includes(req.url);if(req.method!==(expectedGet?'GET':'POST'))return send(405,{error:'方法不允许'});
           const payload=body?.length?JSON.parse(body.toString('utf8')):{};
-          if(req.url==='/siwc/pair/health')return send(200,{service:'baiyujing-browser-connector',version:'2.0.0',pairing:true,proxySettings:!!proxyManager});
+          if(req.url==='/siwc/pair/health')return send(200,{service:'baiyujing-browser-connector',version:VERSION,pairing:true,proxySettings:!!proxyManager});
           if(req.url==='/siwc/pair/redeem'){try{const result=pairing.redeem(payload,origin);await pairing.flush;return send(200,result);}catch(e){return send(403,{error:e.message});}}
           if(req.url==='/siwc/status')return send(200,await chatgptAuth.status());
           if(req.url==='/siwc/auth/start'){pairing.extend(auth,payload.rememberDays);await pairing.flush;return send(200,await chatgptAuth.start(payload.accountId,payload.returnURL,payload.rememberDays,payload.reauthorize===true));}
@@ -136,7 +137,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const proxyManager=new ProxyManager({apply:async settings=>{network.restore();network=activateProxy(settings);Object.assign(process.env,proxyEnvironment(settings));await reloadLocal();}});
   const fetcher=async(url,options)=>{if(localError)throw localError;if(!local)return fetch(url,options);return local.fetcher('http://127.0.0.1:'+local.port+new URL(url).pathname,options);};
   const localControl={authorize:auth=>local?.authorize(auth)===true,status:()=>{if(!local)throw new ServiceError('本地 Codex 尚未配置或启动失败。',{status:503});return local.account.status();},login:device=>{if(!local)throw new ServiceError('本地 Codex 尚未配置或启动失败。',{status:503});return local.account.login(device);}};
-  const server=createConnector({fetcher,proxyManager,localControl});server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'17655 端口已占用，请检查已有白玉京连接层。':e.message);local?.close();process.exitCode=1;});server.listen(17655,'127.0.0.1',()=>console.log('白玉京 AI 连接层 2.0.0 已启动：http://127.0.0.1:17655。'+(network.enabled?'外部请求代理：'+network.url+'；本机桥接直连。':'代理已关闭。')+'可在 AI 连接设置中修改代理开关和端口。'));
+  const server=createConnector({fetcher,proxyManager,localControl});server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'17655 端口已占用，请检查已有白玉京连接层。':e.message);local?.close();process.exitCode=1;});server.listen(17655,'127.0.0.1',()=>console.log('白玉京 AI 连接层 '+VERSION+' 已启动：http://127.0.0.1:17655。'+(network.enabled?'外部请求代理：'+network.url+'；本机桥接直连。':'代理已关闭。')+'可在 AI 连接设置中修改代理开关和端口。'));
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{server.closeAllConnections();server.close();await local?.close();process.exit();});
 }
 

@@ -6,7 +6,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / 'release'
-SKIP = shutil.ignore_patterns('.git', '.openai', 'node_modules', '__pycache__', '*.zip', '*.log', '*.dpapi', '.bridge-token', 'accounts.json', '.env', '.env.*')
+SKIP = shutil.ignore_patterns('.git', '.openai', 'node_modules', '_metadata', '__pycache__', '*.zip', '*.log', '*.dpapi', '.bridge-token', 'accounts.json', '.env', '.env.*')
 
 
 def archive(folder, name):

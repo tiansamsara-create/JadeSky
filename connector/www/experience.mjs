@@ -39,3 +39,16 @@ function restart(){cancelAnimationFrame(frame);frame=0;lastTime=0;if(motionOn()&
 window.addEventListener('pointermove',event=>{if(event.pointerType==='touch'||!motionOn())return;targetX=(event.clientX/Math.max(width,1)-.5)*-12;targetY=(event.clientY/Math.max(height,1)-.5)*-8;},{passive:true});
 window.addEventListener('resize',resize,{passive:true});document.addEventListener('visibilitychange',restart);reduced.addEventListener('change',()=>{updateButtons();restart();});
 updateButtons();resize();restart();
+
+const landscape=document.querySelector('#landscape-dialog');
+document.querySelector('.tour-enter').addEventListener('click',async()=>{
+  landscape.showModal();
+  try {
+    const tour=await import('./pavilion.mjs?v=2.3.0');
+    tour.openTour();
+  } catch {
+    landscape.dataset.poster='true';
+    document.querySelector('#tour-caption').textContent='已打开云城画卷';
+    document.querySelector('#tour-help').textContent='三维场景暂时未能加载，可返回主页后重试';
+  }
+});

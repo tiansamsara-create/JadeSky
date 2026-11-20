@@ -9,13 +9,27 @@
       }
     },
     "condition": {
-      "regexFilter": "^https://baiyujing-start-tians\\.tiansamsara\\.chatgpt\\.site/(\\?.*)?$",
+      "regexFilter": "^https://baiyujing-start-tians\\.tiansamsara\\.chatgpt\\.site/(\\?source=home)?$",
       "resourceTypes": [
         "main_frame"
       ],
       "requestMethods": [
         "get"
       ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": { "extensionPath": "/start.html" }
+    },
+    "condition": {
+      "urlFilter": "|http://127.0.0.1:17655/?baiyujing-home|",
+      "isUrlFilterCaseSensitive": true,
+      "resourceTypes": ["main_frame"],
+      "requestMethods": ["get"]
     }
   }
 ]
